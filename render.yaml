@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: gimme-price-tracker
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    envVars:
+      - key: PORT
+        value: "3001"
+      - key: NODE_ENV
+        value: production
+    disk:
+      name: gimme-db
+      mountPath: /app/database
+      sizeGB: 1
