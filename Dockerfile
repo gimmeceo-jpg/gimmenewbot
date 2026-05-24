@@ -34,7 +34,4 @@ EXPOSE 3001
 ENV NODE_ENV=production
 ENV PORT=3001
 
-# Mount point for persistent SQLite data
-VOLUME ["/app/database"]
-
 CMD ["node", "server/server.js"]
