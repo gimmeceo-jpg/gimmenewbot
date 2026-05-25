@@ -15,7 +15,25 @@ FROM node:20-alpine AS runner
 
 WORKDIR /app
 
-# Install server dependencies
+# ── Chromium + Puppeteer dependencies ─────────────────────────────────────────
+# Install Chromium and all required system libraries for headless browsing
+RUN apk add --no-cache \
+      chromium \
+      nss \
+      freetype \
+      harfbuzz \
+      ca-certificates \
+      ttf-freefont \
+      font-noto-emoji \
+      dbus \
+      udev
+
+# Tell Puppeteer to use the Alpine system Chromium, not download its own
+ENV PUPPETEER_SKIP_DOWNLOAD=true
+ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
+ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser
+
+# ── Server dependencies ────────────────────────────────────────────────────────
 COPY server/package*.json ./server/
 RUN cd server && npm ci --omit=dev
 

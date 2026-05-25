@@ -7,6 +7,7 @@
  */
 const { getDB } = require('../database');
 const { sleep } = require('./utils');
+const { closeBrowser } = require('./browser');
 const superliquor   = require('./sites/superliquor');
 const liquorland    = require('./sites/liquorland');
 const thirstyliquor = require('./sites/thirstyliquor');
@@ -191,6 +192,9 @@ async function runScrape(productIds = null) {
     console.log(`\n[scraper] ═══ Done. ${currentJob.done} products in ${
       Math.round((new Date(currentJob.finishedAt) - new Date(currentJob.startedAt)) / 1000)
     }s, ${currentJob.errors} errors. ═══`);
+
+    // Release browser resources
+    await closeBrowser();
   })();
 
   return { started: true, total: products.length };
