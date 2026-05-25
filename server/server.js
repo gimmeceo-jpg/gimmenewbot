@@ -3,6 +3,8 @@ const cors = require('cors');
 const path = require('path');
 const { initDB } = require('./database');
 const productsRouter = require('./routes/products');
+const scrapeRouter   = require('./routes/scrape');
+const { startScheduler } = require('./scraper/scheduler');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -14,6 +16,7 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // ── API Routes ────────────────────────────────────────────────────────────────
 app.use('/api/products', productsRouter);
+app.use('/api/scrape',   scrapeRouter);
 
 // Health check
 app.get('/api/health', (_req, res) => res.json({ status: 'ok', ts: new Date().toISOString() }));
@@ -33,6 +36,7 @@ app.get('*', (_req, res) => {
 
 // ── Start ─────────────────────────────────────────────────────────────────────
 initDB();
+startScheduler();
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`🍺 GIMME Price Tracker running on http://localhost:${PORT}`);
 });
