@@ -112,7 +112,7 @@ module.exports = {
   fetchHTML,
   fetchJSON,
   parsePriceNZD,
-  similarity,
+  similarity,   // exported so site scrapers can log per-candidate scores
   bestMatch,
   sleep,
   searchQuery,

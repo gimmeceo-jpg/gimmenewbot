@@ -54,7 +54,7 @@ async function scrapeProduct(productName) {
       results[site.key] = await site.scraper.scrape(productName);
     } catch (err) {
       results[site.key] = null;
-      console.error(`[scraper] ${site.key} error for "${productName}":`, err.message);
+      console.error(`  [${site.key}] Unhandled error: ${err.message}`);
     }
     // Polite delay between sites for the same product
     await sleep(600);
@@ -115,14 +115,26 @@ async function runScrape(productIds = null) {
     `);
 
     for (const product of products) {
+      const idx = currentJob.done + 1;
+      console.log(`\n[scraper] ─── "${product.name}" (${idx}/${currentJob.total}) ───`);
+
       try {
-        console.log(`[scraper] "${product.name}" (${currentJob.done + 1}/${currentJob.total})`);
         const results = await scrapeProduct(product.name);
 
         const sl = results.superliquor;
         const ll = results.liquorland;
         const tl = results.thirstyliquor;
         const bo = results.bottleo;
+
+        // Summary table
+        const fmt = (r) => r ? `$${r.price} ← "${r.found_name}"` : 'no match';
+        console.log(`[scraper]   superliquor:    ${fmt(sl)}`);
+        console.log(`[scraper]   liquorland:     ${fmt(ll)}`);
+        console.log(`[scraper]   thirstyliquor:  ${fmt(tl)}`);
+        console.log(`[scraper]   bottleo:        ${fmt(bo)}`);
+
+        const found = [sl, ll, tl, bo].filter(Boolean).length;
+        console.log(`[scraper]   → ${found}/4 sites matched. Writing to DB.`);
 
         // Only overwrite a price if we actually found one (keep existing if null result)
         updateStmt.run(
@@ -160,7 +172,7 @@ async function runScrape(productIds = null) {
       } catch (err) {
         currentJob.errors++;
         currentJob.done++;
-        console.error(`[scraper] Failed for "${product.name}":`, err.message);
+        console.error(`[scraper]   ✗ Unhandled error: ${err.message}`);
         broadcast('progress', {
           done:        currentJob.done,
           total:       currentJob.total,
@@ -176,7 +188,9 @@ async function runScrape(productIds = null) {
     currentJob.status     = 'done';
     currentJob.finishedAt = new Date().toISOString();
     broadcast('done', { ...currentJob });
-    console.log(`[scraper] Finished. ${currentJob.done} products, ${currentJob.errors} errors.`);
+    console.log(`\n[scraper] ═══ Done. ${currentJob.done} products in ${
+      Math.round((new Date(currentJob.finishedAt) - new Date(currentJob.startedAt)) / 1000)
+    }s, ${currentJob.errors} errors. ═══`);
   })();
 
   return { started: true, total: products.length };
