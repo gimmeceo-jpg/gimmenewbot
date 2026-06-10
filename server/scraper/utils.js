@@ -61,30 +61,94 @@ function parsePriceNZD(text) {
 
 // ── Name similarity ───────────────────────────────────────────────────────────
 /**
- * Jaccard token-similarity between two product-name strings.
- * Numbers (volumes, pack sizes) are treated as tokens too.
+ * Abbreviation / synonym expansion table.  Each key is a single normalized
+ * token; the value is the canonical token(s) it expands to.  This lets short,
+ * abbreviated product names on GIMME match the fuller names competitor sites
+ * use, e.g. "Fat Bird Sauv Blanc" → "Fat Bird Sauvignon Blanc",
+ * "JW Black Label 1L" → "Johnnie Walker Black Label 1L".
+ */
+const ABBREVIATIONS = {
+  // varietals / wine
+  sauv:   'sauvignon',
+  cab:    'cabernet',
+  sav:    'sauvignon',
+  chard:  'chardonnay',
+  // brands / spirits
+  jw:      'johnnie walker',
+  absolut: 'absolute',
+  // units / packaging
+  ltr:    'litre',
+  ltrs:   'litre',
+  litres: 'litre',
+  l:      'litre',
+  ml:     'ml',
+  pk:     'pack',
+  pks:    'pack',
+  packs:  'pack',
+  btl:    'bottle',
+  btls:   'bottle',
+  bottles:'bottle',
+  cans:   'can',
+  // common joiners we want to drop
+  and:    '',
+  the:    '',
+  of:     '',
+};
+
+/**
+ * Normalize a product-name string into an array of canonical tokens.
+ * Splits letter/number boundaries ("1L" → "1 litre", "750ml" → "750 ml")
+ * and applies the abbreviation table.
+ */
+function normalizeTokens(s) {
+  return String(s)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')      // punctuation → space
+    .replace(/(\d)([a-z])/g, '$1 $2') // 1l    → 1 l
+    .replace(/([a-z])(\d)/g, '$1 $2') // x750  → x 750
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .flatMap(t => {
+      const exp = Object.prototype.hasOwnProperty.call(ABBREVIATIONS, t)
+        ? ABBREVIATIONS[t]
+        : t;
+      return exp ? exp.split(' ') : [];
+    });
+}
+
+/**
+ * Similarity between two product-name strings, in [0, 1].
+ *
+ * Combines two signals so abbreviated queries still match fuller names:
+ *   • Jaccard overlap of the token sets
+ *   • Query coverage — what fraction of the *query* tokens appear in the
+ *     candidate (directional; tolerates the candidate having extra words
+ *     like volume/pack suffixes the query omits).
+ * Numbers (volumes, pack sizes) are tokens too, so "1L" vs "750ml" differ.
  */
 function similarity(a, b) {
-  const tok = s =>
-    new Set(
-      s.toLowerCase()
-       .replace(/[^a-z0-9]/g, ' ')
-       .split(/\s+/)
-       .filter(t => t.length > 0)
-    );
-  const A = tok(a);
-  const B = tok(b);
+  const A = new Set(normalizeTokens(a));
+  const B = new Set(normalizeTokens(b));
+  if (A.size === 0 || B.size === 0) return 0;
+
   let inter = 0;
   for (const t of A) if (B.has(t)) inter++;
-  const union = A.size + B.size - inter;
-  return union === 0 ? 0 : inter / union;
+
+  const union    = A.size + B.size - inter;
+  const jaccard  = union === 0 ? 0 : inter / union;
+  const coverage = inter / A.size; // how much of the query the candidate covers
+
+  return Math.max(jaccard, 0.9 * coverage);
 }
 
 /**
  * Given an array of { name, price, url } candidates, return the best
- * match for `query` (Jaccard ≥ MIN_SCORE) or null.
+ * match for `query` (score ≥ MIN_SCORE) or null.
  */
-const MIN_SCORE = 0.28;
+// Lowered from 0.28 — the coverage signal above keeps false positives in
+// check while letting abbreviated names through.
+const MIN_SCORE = 0.2;
 
 function bestMatch(query, candidates) {
   if (!candidates.length) return null;

@@ -65,7 +65,11 @@ const LAUNCH_ARGS = [
 let _browser = null;
 
 async function getBrowser() {
-  if (_browser && _browser.isConnected()) return _browser;
+  // NOTE: puppeteer-extra does not proxy Browser.isConnected(), so calling it
+  // throws "_browser.isConnected is not a function". The 'disconnected' event
+  // listener below already nulls _browser on disconnect, so a truthiness check
+  // is sufficient and safe.
+  if (_browser) return _browser;
 
   const executablePath = resolveChromePath();
 
