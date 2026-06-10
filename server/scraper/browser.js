@@ -65,7 +65,7 @@ const LAUNCH_ARGS = [
 let _browser = null;
 
 async function getBrowser() {
-  if (_browser && _browser.isConnected()) return _browser;
+  if (_browser) return _browser; // 'disconnected' event sets _browser = null
 
   const executablePath = resolveChromePath();
 
